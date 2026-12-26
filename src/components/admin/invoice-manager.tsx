@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 
-type Invoice = { id: string; invoice_number: string; quotation_id: string | null; customer_id: string | null; customer_name: string; company_name: string | null; subtotal: number; additional_charges: number; discount: number; grand_total: number; issue_date: string; due_date: string | null; payment_status: string };
+type Invoice = { id: string; invoice_number: string; quotation_id: string | null; customer_id: string | null; customer_name: string; company_name: string | null; subtotal: number; additional_charges: number; labour_charges: number; transportation_charges: number; additional_expenses: { label: string; amount: number | string }[] | null; discount: number; grand_total: number; issue_date: string; due_date: string | null; payment_status: string };
 type InvoiceItem = { description: string; unit: string; quantity: number | string; unit_price: number | string };
 
 export function InvoiceManager() {
@@ -40,7 +40,7 @@ export function InvoiceManager() {
     if (!selectedQuote) { setMessage("Select an accepted quotation."); return; }
     try {
       const supabase = createSupabaseBrowser();
-      const { data, error } = await supabase.rpc("create_invoice_from_quotation", {
+      const { data, error } = await supabase.rpc("create_invoice_from_quotation_with_details", {
         p_quotation_id: selectedQuote,
         p_due_date: null,
       });
@@ -92,6 +92,15 @@ export function InvoiceManager() {
       const loadError = [itemResult.error, customerResult.error, settingsResult.error].find(Boolean);
       if (loadError) throw loadError;
       const { createInvoicePdf } = await import("@/lib/invoice-pdf");
+      const detailedCharges = [
+        { label: "Labour", amount: Number(invoice.labour_charges) },
+        { label: "Transportation", amount: Number(invoice.transportation_charges) },
+        ...(invoice.additional_expenses ?? []).filter((charge) => charge.label?.trim() || Number(charge.amount) > 0).map((charge) => ({ label: charge.label?.trim() || "Other expense", amount: Number(charge.amount) })),
+      ];
+      const detailedTotal = detailedCharges.reduce((sum, charge) => sum + charge.amount, 0);
+      const charges = Math.abs(detailedTotal - Number(invoice.additional_charges)) < 0.01
+        ? detailedCharges
+        : [{ label: "Previously combined charges", amount: Number(invoice.additional_charges) }];
       const doc = createInvoicePdf({
         number: invoice.invoice_number,
         date: invoice.issue_date,
@@ -100,7 +109,7 @@ export function InvoiceManager() {
         companyName: customerResult.data?.company_name ?? invoice.company_name ?? undefined,
         items: ((itemResult.data ?? []) as InvoiceItem[]).map((item) => ({ description: item.description, unit: item.unit, quantity: Number(item.quantity), unitPrice: Number(item.unit_price) })),
         subtotal: Number(invoice.subtotal),
-        additionalCharges: Number(invoice.additional_charges),
+        charges,
         discount: Number(invoice.discount),
         grandTotal: Number(invoice.grand_total),
         paid: payments[invoice.id] ?? 0,
@@ -120,5 +129,5 @@ export function InvoiceManager() {
       <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[800px] border-collapse bg-white text-sm"><thead className="bg-[#173F32] text-white"><tr><th className="p-3 text-left">Invoice</th><th className="p-3 text-right">Total</th><th className="p-3 text-right">Paid</th><th className="p-3 text-right">Outstanding</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead><tbody>{items.map((item) => { const paid = payments[item.id] ?? 0; const outstanding = Math.max(0, Number(item.grand_total) - paid); return <tr key={item.id} className="border-b"><td className="p-3 font-bold">{item.invoice_number}<p className="font-normal text-[#242824]/60">{item.customer_name}</p></td><td className="p-3 text-right">₦{Number(item.grand_total).toLocaleString("en-NG")}</td><td className="p-3 text-right">₦{paid.toLocaleString("en-NG")}</td><td className="p-3 text-right font-bold">₦{outstanding.toLocaleString("en-NG")}</td><td className="p-3">{item.payment_status}</td><td className="p-3"><div className="flex justify-center gap-2"><button type="button" className="icon-button" disabled={outstanding === 0} onClick={() => { setMessage(""); setPaymentInvoice(item); }}>Payment</button><button type="button" className="icon-button" onClick={() => download(item)}>PDF</button></div></td></tr>; })}</tbody></table></div>
       {paymentInvoice && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#173F32]/40 p-4" role="dialog" aria-modal="true" aria-labelledby="payment-title"><form onSubmit={recordPayment} className="w-full max-w-md space-y-4 bg-white p-6 shadow-xl"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase text-[#795238]">Record payment</p><h2 id="payment-title" className="mt-1 font-serif text-2xl font-bold text-[#173F32]">{paymentInvoice.invoice_number}</h2><p className="mt-2 text-sm">Balance: ₦{Math.max(0, Number(paymentInvoice.grand_total) - (payments[paymentInvoice.id] ?? 0)).toLocaleString("en-NG")}</p></div><button type="button" className="icon-button" onClick={() => setPaymentInvoice(null)}>Close</button></div><label className="block"><span className="field-label">Amount paid</span><input className="field" type="number" min="0.01" step="0.01" max={Math.max(0, Number(paymentInvoice.grand_total) - (payments[paymentInvoice.id] ?? 0))} required value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} /></label><label className="block"><span className="field-label">Payment method (optional)</span><input className="field" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} /></label><label className="block"><span className="field-label">Reference (optional)</span><input className="field" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} /></label><div className="flex justify-end gap-3"><button type="button" className="button" onClick={() => setPaymentInvoice(null)}>Cancel</button><button type="submit" className="button button-primary">Save payment</button></div></form></div>}
     </div>
-  ); u
+  );
 }

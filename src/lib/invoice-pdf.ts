@@ -10,7 +10,7 @@ export type InvoicePdf = {
   companyName?: string;
   items: { description: string; unit: string; quantity: number; unitPrice: number }[];
   subtotal: number;
-  additionalCharges: number;
+  charges: { label: string; amount: number }[];
   discount: number;
   grandTotal: number;
   paid: number;
@@ -67,30 +67,42 @@ export function createInvoicePdf(invoice: InvoicePdf) {
     headStyles: { fillColor: [23, 63, 50], textColor: [255, 255, 255] },
   });
   let y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
-  if (y + 60 > 255) {
-    doc.addPage();
-    y = 20;
-  }
-  doc.setFillColor(248, 246, 240);
-  doc.roundedRect(125, y, 69, 43, 1, 1, "F");
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  [
+  const summaryRows = [
     ["Subtotal", invoice.subtotal],
-    ["Additional charges", invoice.additionalCharges],
+    ...invoice.charges.map((charge) => [charge.label, charge.amount] as [string, number]),
     ["Discount", invoice.discount],
-  ].forEach(([label, amount], index) => {
-    doc.text(String(label), 131, y + 7 + index * 7);
-    doc.text(`N${Number(amount).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, 188, y + 7 + index * 7, { align: "right" });
+    ["GRAND TOTAL", invoice.grandTotal],
+    ["PAID", invoice.paid],
+    ["OUTSTANDING", Math.max(0, invoice.grandTotal - invoice.paid)],
+  ];
+  autoTable(doc, {
+    startY: y,
+    body: summaryRows.map(([label, amount]) => [
+      label,
+      `N${Number(amount).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    ]),
+    theme: "plain",
+    tableWidth: 82,
+    margin: { left: 112, right: 16, bottom: 20 },
+    styles: { fontSize: 8, cellPadding: 2, overflow: "linebreak" },
+    columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 34, halign: "right" } },
+    didParseCell(data) {
+      if (data.row.index === summaryRows.length - 3 || data.row.index === summaryRows.length - 1) {
+        data.cell.styles.fontStyle = "bold";
+        data.cell.styles.textColor = [23, 63, 50];
+        data.cell.styles.fillColor = [248, 246, 240];
+      }
+    },
   });
-  doc.setFont("helvetica", "bold");
-  doc.text("PAID", 131, y + 28);
-  doc.text(`N${invoice.paid.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, 188, y + 28, { align: "right" });
-  doc.text("OUTSTANDING", 131, y + 37);
-  doc.text(`N${Math.max(0, invoice.grandTotal - invoice.paid).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, 188, y + 37, { align: "right" });
+  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
   doc.setTextColor(36, 40, 36);
   doc.setFont("helvetica", "italic");
-  doc.text(amountToWords(invoice.grandTotal), 16, y + 52);
+  const amountLines = doc.splitTextToSize(amountToWords(invoice.grandTotal), 178) as string[];
+  for (const line of amountLines) {
+    if (y > 276) { doc.addPage(); y = 18; }
+    doc.text(line, 16, y);
+    y += 5;
+  }
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.text("ALAYO WOODCRAFT", 105, 292, { align: "center" });

@@ -7,18 +7,56 @@ export type PdfQuotation = {
   date: string;
   validity?: string;
   customerName: string;
+  customerPhone?: string;
   companyName?: string;
   projectName?: string;
   projectLocation?: string;
+  projectDuration?: string;
+  scopeInclusions?: string;
+  scopeExclusions?: string;
+  warranty?: string;
   companyAddress?: string;
   companyPhone?: string;
   companyEmail?: string;
+  paymentDetails?: string;
+  signatureDataUrl?: string;
   items: { description: string; unit: string; quantity: number; unitPrice: number }[];
   charges?: { label: string; amount: number }[];
   discount?: number;
   notes?: string;
   terms?: string;
 };
+
+function addSection(doc: jsPDF, heading: string, content: string, startY: number) {
+  const lines = doc.splitTextToSize(content, 178) as string[];
+  let y = startY;
+  const requiredHeight = 8 + lines.length * 4.5;
+  if (y + requiredHeight > 276) {
+    doc.addPage();
+    y = 18;
+  }
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(36, 40, 36);
+  doc.text(heading.toUpperCase(), 16, y);
+  y += 6;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  for (const line of lines) {
+    if (y > 276) {
+      doc.addPage();
+      y = 18;
+    }
+    doc.text(line, 16, y);
+    y += 4.5;
+  }
+  return y + 4;
+}
+
+function formatNaira(amount: number) {
+  return `N${amount.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 export function createQuotationPdf(q: PdfQuotation) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -33,10 +71,16 @@ export function createQuotationPdf(q: PdfQuotation) {
   doc.text("WOODCRAFT", 17, 24);
   doc.setFontSize(9);
   doc.text("Quality Woodwork. Stronger Structures. Lasting Impressions.", 16, 31);
-  doc.setFontSize(9);
-  doc.text(q.companyPhone ?? "081 4173 4044", 194, 17, { align: "right" });
-  if (q.companyEmail) doc.text(q.companyEmail, 194, 23, { align: "right" });
-  if (q.companyAddress) doc.text(q.companyAddress, 194, 29, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  let companyY = 15;
+  for (const detail of [q.companyPhone, q.companyEmail, q.companyAddress]) {
+    if (!detail) continue;
+    const lines = doc.splitTextToSize(detail, 76) as string[];
+    doc.text(lines, 194, companyY, { align: "right" });
+    companyY += Math.max(4, lines.length * 4);
+  }
 
   doc.setTextColor(36, 40, 36);
   doc.setFont("times", "bold");
@@ -48,12 +92,22 @@ export function createQuotationPdf(q: PdfQuotation) {
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text("CUSTOMER", 16, 64);
+  doc.text("CUSTOMER / PROJECT", 16, 64);
+  let customerY = 70;
   doc.setFont("helvetica", "normal");
-  doc.text(q.customerName, 16, 70);
-  if (q.companyName) doc.text(q.companyName, 16, 75);
-  if (q.projectName) doc.text(q.projectName, 16, q.companyName ? 80 : 75);
-  if (q.projectLocation) doc.text(q.projectLocation, 16, q.projectName ? (q.companyName ? 85 : 80) : (q.companyName ? 80 : 75));
+  for (const detail of [
+    q.customerName,
+    q.companyName,
+    q.customerPhone ? `Phone: ${q.customerPhone}` : undefined,
+    q.projectName ? `Project: ${q.projectName}` : undefined,
+    q.projectLocation ? `Site: ${q.projectLocation}` : undefined,
+    q.projectDuration ? `Estimated duration: ${q.projectDuration}` : undefined,
+  ]) {
+    if (!detail) continue;
+    const lines = doc.splitTextToSize(detail, 96) as string[];
+    doc.text(lines, 16, customerY);
+    customerY += lines.length * 4 + 1;
+  }
 
   doc.setFont("helvetica", "bold");
   doc.text("Quotation No.", 125, 64);
@@ -64,88 +118,85 @@ export function createQuotationPdf(q: PdfQuotation) {
   doc.text(q.date, 194, 74, { align: "right" });
   doc.text(q.validity ?? "As agreed", 194, 84, { align: "right" });
 
-  const totals = calculateQuotation(
-    q.items.map((item) => ({ quantity: item.quantity, unit_price: item.unitPrice })),
-    q.charges?.map((charge) => ({ amount: charge.amount })) ?? [],
-    q.discount ?? 0
-  );
+  const tableStartY = Math.max(92, customerY + 2);
+  if (tableStartY > 250) doc.addPage();
   autoTable(doc, {
-    startY: 92,
-    head: [["S/N", "Description", "Unit", "Qty", "Unit price", "Total"]],
+    startY: tableStartY > 250 ? 18 : tableStartY,
+    head: [["S/N", "Description / specification", "Unit", "Qty", "Unit price", "Total"]],
     body: q.items.map((item, index) => [
       String(index + 1),
       item.description,
       item.unit,
       String(item.quantity),
-      `N${item.unitPrice.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`,
-      `N${(item.quantity * item.unitPrice).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`,
+      formatNaira(item.unitPrice),
+      formatNaira(item.quantity * item.unitPrice),
     ]),
     styles: { fontSize: 8, cellPadding: 3, overflow: "linebreak" },
     headStyles: { fillColor: [23, 63, 50], textColor: [255, 255, 255] },
     alternateRowStyles: { fillColor: [248, 246, 240] },
+    margin: { bottom: 20 },
   });
 
-  let y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
-  if (y + 60 > 255) {
-    doc.addPage();
-    y = 20;
-  }
-  doc.setFillColor(248, 246, 240);
-  doc.roundedRect(125, y, 69, 32, 1, 1, "F");
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text("Subtotal", 131, y + 7);
-  doc.text(`N${totals.subtotal.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, 188, y + 7, { align: "right" });
-  doc.text("Additional charges", 131, y + 14);
-  doc.text(`N${totals.additional.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, 188, y + 14, { align: "right" });
-  doc.text("Discount", 131, y + 21);
-  doc.text(`N${totals.discount.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, 188, y + 21, { align: "right" });
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(23, 63, 50);
-  doc.text("GRAND TOTAL", 131, y + 29);
-  doc.text(`N${totals.grandTotal.toLocaleString("en-NG", { minimumFractionDigits: 2 })}`, 188, y + 29, { align: "right" });
+  const totals = calculateQuotation(
+    q.items.map((item) => ({ quantity: item.quantity, unit_price: item.unitPrice })),
+    q.charges?.map((charge) => ({ amount: charge.amount })) ?? [],
+    q.discount ?? 0
+  );
+  let y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
+  const summaryRows = [
+    ["Subtotal", formatNaira(totals.subtotal)],
+    ...(q.charges ?? []).map((charge) => [charge.label, formatNaira(charge.amount)]),
+    ["Discount", formatNaira(totals.discount)],
+    ["GRAND TOTAL", formatNaira(totals.grandTotal)],
+  ];
+  autoTable(doc, {
+    startY: y,
+    body: summaryRows,
+    theme: "plain",
+    tableWidth: 86,
+    margin: { left: 108, right: 16, bottom: 20 },
+    styles: { fontSize: 8, cellPadding: 2, overflow: "linebreak" },
+    columnStyles: { 0: { cellWidth: 52 }, 1: { cellWidth: 34, halign: "right" } },
+    didParseCell(data) {
+      if (data.row.index === summaryRows.length - 1) {
+        data.cell.styles.fontStyle = "bold";
+        data.cell.styles.textColor = [23, 63, 50];
+        data.cell.styles.fillColor = [248, 246, 240];
+      }
+    },
+  });
+  y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
 
-  y += 42;
-  doc.setTextColor(36, 40, 36);
-  if (y + 15 > 255) {
+  y = addSection(doc, "Amount in words", amountToWords(totals.grandTotal), y);
+  if (q.scopeInclusions) y = addSection(doc, "Work included", q.scopeInclusions, y);
+  if (q.scopeExclusions) y = addSection(doc, "Work excluded", q.scopeExclusions, y);
+  if (q.warranty) y = addSection(doc, "Workmanship warranty", q.warranty, y);
+  y = addSection(doc, "Notes", q.notes ?? "Subject to agreement and site inspection.", y);
+  if (q.paymentDetails) y = addSection(doc, "Payment details", q.paymentDetails, y);
+  y = addSection(doc, "Terms and conditions", q.terms ?? "Payment and project terms will be agreed in writing.", y);
+
+  if (y + 43 > 276) {
     doc.addPage();
     y = 18;
   }
   doc.setFont("helvetica", "bold");
-  doc.text("AMOUNT IN WORDS", 16, y);
-  doc.setFont("helvetica", "italic");
-  const amountLines = doc.splitTextToSize(amountToWords(totals.grandTotal), 178) as string[];
-  for (const line of amountLines) {
-    if (y + 7 > 255) { doc.addPage(); y = 18; }
-    doc.text(line, 16, y + 7);
-    y += 5;
-  }
-  y += 7;
-  for (const [heading, text] of [
-    ["NOTES", q.notes ?? "Subject to agreement and site inspection."],
-    ["TERMS", q.terms ?? "Payment terms will be agreed in writing."],
-  ]) {
-    const lines = doc.splitTextToSize(text, 178) as string[];
-    if (y + 12 > 255) { doc.addPage(); y = 18; }
-    doc.setFont("helvetica", "bold");
-    doc.text(heading, 16, y);
-    doc.setFont("helvetica", "normal");
-    y += 7;
-    for (const line of lines) {
-      if (y > 255) { doc.addPage(); y = 18; }
-      doc.text(line, 16, y);
-      y += 5;
-    }
-    y += 4;
-  }
-  if (y + 28 > 255) { doc.addPage(); y = 220; }
-  doc.setDrawColor(36, 40, 36);
-  doc.line(16, y + 10, 90, y + 10);
-  doc.setFont("helvetica", "bold");
-  doc.text("Prepared by", 16, y + 16);
-  doc.line(120, y + 10, 194, y + 10);
-  doc.text("Authorised signature", 120, y + 16);
+  doc.setFontSize(9);
+  doc.setTextColor(36, 40, 36);
+  doc.text("CUSTOMER ACCEPTANCE", 16, y);
   doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.text("I accept this quotation and agree to the work, price and terms described above.", 16, y + 6);
+
+  const signatureY = y + 27;
+  doc.setDrawColor(36, 40, 36);
+  doc.line(16, signatureY, 72, signatureY);
+  doc.line(78, signatureY, 98, signatureY);
+  doc.line(120, signatureY, 194, signatureY);
+  if (q.signatureDataUrl) doc.addImage(q.signatureDataUrl, "PNG", 132, signatureY - 15, 48, 13);
+  doc.setFontSize(7);
+  doc.text("Customer signature", 16, signatureY + 5);
+  doc.text("Date", 78, signatureY + 5);
+  doc.text("For ALAYO WOODCRAFT - authorised signatory", 120, signatureY + 5);
   doc.setFontSize(8);
   doc.text("ALAYO WOODCRAFT", 105, 292, { align: "center" });
   return doc;

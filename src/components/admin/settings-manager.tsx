@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase/browser";
 
-const empty = { business_name: "ALAYO WOODCRAFT", tagline: "Quality Woodwork. Stronger Structures. Lasting Impressions.", phone: "08141734044", whatsapp: "2348141734044", email: "", address: "", location: "", operating_hours: "", about_description: "", mission: "", vision: "", quotation_terms: "", validity_days: 14 };
+const empty = { business_name: "ALAYO WOODCRAFT", tagline: "Quality Woodwork. Stronger Structures. Lasting Impressions.", phone: "08141734044", whatsapp: "2348141734044", email: "", address: "", location: "", operating_hours: "", about_description: "", mission: "", vision: "", payment_details: "", quotation_terms: "", validity_days: 14 };
 type SettingsForm = typeof empty & {
   logo_url?: string | null;
   signature_url?: string | null;
@@ -32,7 +32,7 @@ export function SettingsManager() {
     try {
       const supabase = createSupabaseBrowser();
       const payload: SettingsForm & { id: number } = { ...form, id: 1 };
-      for (const key of ["email","address","location","operating_hours","about_description","mission","vision","quotation_terms"]) if (!payload[key]) payload[key] = null;
+      for (const key of ["email","address","location","operating_hours","about_description","mission","vision","payment_details","quotation_terms"]) if (!payload[key]) payload[key] = null;
       const oldLogoUrl = form.logo_url;
       const oldSignaturePath = form.signature_url;
       for (const [file, bucket, field] of [[logoFile, "alayo-brand", "logo_url"], [signatureFile, "alayo-settings", "signature_url"]] as const) {
@@ -71,10 +71,11 @@ export function SettingsManager() {
         <label className="sm:col-span-2"><span className="field-label">Business description</span><textarea className="field min-h-28" value={form.about_description ?? ""} onChange={(e) => setForm({ ...form, about_description: e.target.value })} /></label>
         <label><span className="field-label">Mission</span><textarea className="field min-h-28" value={form.mission ?? ""} onChange={(e) => setForm({ ...form, mission: e.target.value })} /></label>
         <label><span className="field-label">Vision</span><textarea className="field min-h-28" value={form.vision ?? ""} onChange={(e) => setForm({ ...form, vision: e.target.value })} /></label>
+        <label className="sm:col-span-2"><span className="field-label">Payment details for quotations (optional)</span><textarea className="field min-h-24" value={form.payment_details ?? ""} onChange={(e) => setForm({ ...form, payment_details: e.target.value })} placeholder="Add only payment instructions you want customers to see." /></label>
         <label className="sm:col-span-2"><span className="field-label">Terms and conditions</span><textarea className="field min-h-28" value={form.quotation_terms ?? ""} onChange={(e) => setForm({ ...form, quotation_terms: e.target.value })} /></label>
         <label><span className="field-label">Quotation validity (days)</span><input className="field" type="number" min="1" value={form.validity_days ?? 14} onChange={(e) => setForm({ ...form, validity_days: Number(e.target.value) })} /></label>
         <label><span className="field-label">Logo</span><input className="field" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} /></label>
-        <label><span className="field-label">Signature</span><input className="field" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSignatureFile(e.target.files?.[0] ?? null)} /></label>
+        <label className="sm:col-span-2"><span className="field-label">Company authorised signatory signature (optional)</span><input className="field" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setSignatureFile(e.target.files?.[0] ?? null)} /><span className="mt-2 block text-xs leading-5 text-[#242824]/65">This is the business representative&apos;s signature shown on quotation PDFs. It is not the customer&apos;s acceptance signature. Use a clear JPG, PNG or WebP image, up to 5 MB.</span></label>
         {message && <p className="sm:col-span-2 border-l-2 border-[#795238] bg-[#F8F6F0] px-4 py-3 text-sm">{message}</p>}
         <button className="button button-primary sm:col-span-2" type="submit">Save settings</button>
       </form>

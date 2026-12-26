@@ -6,7 +6,7 @@ Production-oriented Next.js and Supabase platform for Alayo Woodcraft.
 
 1. Run `npm install`.
 2. Copy `.env.example` to `.env.local` and add Supabase values.
-3. Run `supabase/migrations/202612160001_initial.sql` in the Supabase SQL editor.
+3. Apply every SQL file in `supabase/migrations` in timestamp order, or link the intended project and run `supabase db push`.
 4. Create a Supabase authentication user, then add an administrator profile:
    `insert into public.profiles (id, full_name, role) values ('USER_UUID', 'Administrator', 'admin');`
 5. Run `npm run dev`.
