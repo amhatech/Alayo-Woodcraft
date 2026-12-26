@@ -5,8 +5,15 @@ html { scroll-behavior:smooth; }
 body { margin:0; background:var(--ivory); color:var(--charcoal); font-family:Arial, Helvetica, sans-serif; }
 .font-serif { font-family:Georgia, "Times New Roman", serif; }
 .nav-link { position:relative; font-size:13px; font-weight:700; color:var(--charcoal); }
+.nav-link:hover::after { width:100%; }
+.nav-link::after { content:""; position:absolute; right:0; bottom:-7px; width:0; height:1px; background:var(--gold); transition:width .18s ease; }
+.nav-link-active::after { width:100%; }
 .nav-link:hover { color:var(--forest); }
-.button { display:inline-flex; min-height:48px; align-items:center; justify-content:center; gap:8px; border:1px solid transparent; padding:0 22px; font-size:13px; font-weight:800; letter-spacing:.02em; transition:.18s ease; }
+.button { display:inline-flex; min-height:48px; align-items:center; justify-content:center; gap:8px; border:1px solid transparent; padding:0 22px; font-size:13px; font-weight:800; letter-spacing:.02em; transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
+.button svg { transition:transform .18s ease; }
+.button:hover svg { transform:translateX(3px); }
+.button:active { transform:scale(.985); }
+.button:focus-visible { outline:3px solid rgba(197,164,90,.55); outline-offset:3px; }
 .button-primary { background:var(--forest); color:white; }
 .button-primary:hover { background:#0F3025; }
 .button-outline { border-color:rgba(255,255,255,.55); color:white; }
@@ -14,7 +21,7 @@ body { margin:0; background:var(--ivory); color:var(--charcoal); font-family:Ari
 .button-brown { background:var(--walnut); color:white; }
 .icon-button { display:flex; height:44px; width:44px; align-items:center; justify-content:center; border:1px solid rgba(23,63,50,.12); background:white; }
 .footer-heading { font-size:12px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--gold); }
-.whatsapp-float { position:fixed; right:18px; bottom:18px; z:40; display:flex; height:52px; align-items:center; gap:9px; border-radius:999px; background:#1f9d55; padding:0 16px; color:white; box-shadow:0 10px 30px rgba(20,50,35,.22); font-size:13px; font-weight:800; }
+.whatsapp-float { position:fixed; right:18px; bottom:18px; z-index:40; display:flex; height:52px; align-items:center; gap:9px; border-radius:999px; background:#1f9d55; padding:0 16px; color:white; box-shadow:0 10px 30px rgba(20,50,35,.22); font-size:13px; font-weight:800; }
 .hero-grid { background-image:linear-gradient(90deg,rgba(20,43,35,.94) 0%,rgba(20,43,35,.82) 48%,rgba(20,43,35,.25) 100%), linear-gradient(135deg,#8C7B63 0%,#3C4E43 48%,#1A2F27 100%); }
 .section-label { color:var(--walnut); font-size:11px; font-weight:900; letter-spacing:.22em; text-transform:uppercase; }
 .section-title { font-family:Georgia,"Times New Roman",serif; color:var(--forest); font-size:clamp(32px,5vw,52px); line-height:1.05; letter-spacing:-.02em; }
@@ -22,3 +29,24 @@ body { margin:0; background:var(--ivory); color:var(--charcoal); font-family:Ari
 .field:focus { border-color:var(--forest); box-shadow:0 0 0 3px rgba(23,63,50,.08); }
 .field-label { display:block; margin-bottom:7px; font-size:12px; font-weight:800; color:var(--charcoal); }
 @media (max-width:640px) { .whatsapp-float { height:48px; width:48px; justify-content:center; padding:0; } }
+
+.premium-card { transition:border-color .22s ease,transform .22s ease,box-shadow .22s ease; }
+.premium-card:hover { border-color:rgba(23,63,50,.22); transform:translateY(-3px); box-shadow:0 14px 34px rgba(23,63,50,.07); }
+.premium-image { transition:transform .5s cubic-bezier(.22,1,.36,1); }
+.premium-card:hover .premium-image { transform:scale(1.035); }
+.hero-lines { animation:hero-line-reveal .9s cubic-bezier(.22,1,.36,1) both; }
+.field { transition:border-color .16s ease,box-shadow .16s ease; }
+.whatsapp-float { transition:transform .18s ease,box-shadow .18s ease; }
+.whatsapp-float:hover { transform:translateY(-2px); box-shadow:0 14px 34px rgba(20,50,35,.28); }
+.whatsapp-float:focus-visible { outline:3px solid rgba(197,164,90,.7); outline-offset:3px; }
+
+@keyframes hero-line-reveal {
+  from { opacity:0; transform:translateX(18px); }
+  to { opacity:.4; transform:translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior:auto; }
+  *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  .premium-card:hover, .premium-card:hover .premium-image, .whatsapp-float:hover, .button:hover svg { transform:none; }
+}

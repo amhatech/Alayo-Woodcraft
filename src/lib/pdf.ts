@@ -10,6 +10,9 @@ export type PdfQuotation = {
   companyName?: string;
   projectName?: string;
   projectLocation?: string;
+  companyAddress?: string;
+  companyPhone?: string;
+  companyEmail?: string;
   items: { description: string; unit: string; quantity: number; unitPrice: number }[];
   charges?: { label: string; amount: number }[];
   discount?: number;
@@ -31,8 +34,9 @@ export function createQuotationPdf(q: PdfQuotation) {
   doc.setFontSize(9);
   doc.text("Quality Woodwork. Stronger Structures. Lasting Impressions.", 16, 31);
   doc.setFontSize(9);
-  doc.text("081 4173 4044", 194, 17, { align: "right" });
-  doc.text("2348141734044", 194, 23, { align: "right" });
+  doc.text(q.companyPhone ?? "081 4173 4044", 194, 17, { align: "right" });
+  if (q.companyEmail) doc.text(q.companyEmail, 194, 23, { align: "right" });
+  if (q.companyAddress) doc.text(q.companyAddress, 194, 29, { align: "right" });
 
   doc.setTextColor(36, 40, 36);
   doc.setFont("times", "bold");
@@ -49,6 +53,7 @@ export function createQuotationPdf(q: PdfQuotation) {
   doc.text(q.customerName, 16, 70);
   if (q.companyName) doc.text(q.companyName, 16, 75);
   if (q.projectName) doc.text(q.projectName, 16, q.companyName ? 80 : 75);
+  if (q.projectLocation) doc.text(q.projectLocation, 16, q.projectName ? (q.companyName ? 85 : 80) : (q.companyName ? 80 : 75));
 
   doc.setFont("helvetica", "bold");
   doc.text("Quotation No.", 125, 64);
@@ -81,6 +86,10 @@ export function createQuotationPdf(q: PdfQuotation) {
   });
 
   let y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
+  if (y + 60 > 255) {
+    doc.addPage();
+    y = 20;
+  }
   doc.setFillColor(248, 246, 240);
   doc.roundedRect(125, y, 69, 32, 1, 1, "F");
   doc.setFont("helvetica", "normal");
@@ -98,22 +107,44 @@ export function createQuotationPdf(q: PdfQuotation) {
 
   y += 42;
   doc.setTextColor(36, 40, 36);
+  if (y + 15 > 255) {
+    doc.addPage();
+    y = 18;
+  }
   doc.setFont("helvetica", "bold");
   doc.text("AMOUNT IN WORDS", 16, y);
   doc.setFont("helvetica", "italic");
-  doc.text(amountToWords(totals.grandTotal), 16, y + 7);
-  y += 20;
-  doc.setFont("helvetica", "bold");
-  doc.text("NOTES & TERMS", 16, y);
-  doc.setFont("helvetica", "normal");
-  doc.text(doc.splitTextToSize(q.notes ?? "Subject to agreement and site inspection.", 178), 16, y + 7);
-  doc.text(doc.splitTextToSize(q.terms ?? "Payment terms will be agreed in writing.", 178), 16, y + 20);
+  const amountLines = doc.splitTextToSize(amountToWords(totals.grandTotal), 178) as string[];
+  for (const line of amountLines) {
+    if (y + 7 > 255) { doc.addPage(); y = 18; }
+    doc.text(line, 16, y + 7);
+    y += 5;
+  }
+  y += 7;
+  for (const [heading, text] of [
+    ["NOTES", q.notes ?? "Subject to agreement and site inspection."],
+    ["TERMS", q.terms ?? "Payment terms will be agreed in writing."],
+  ]) {
+    const lines = doc.splitTextToSize(text, 178) as string[];
+    if (y + 12 > 255) { doc.addPage(); y = 18; }
+    doc.setFont("helvetica", "bold");
+    doc.text(heading, 16, y);
+    doc.setFont("helvetica", "normal");
+    y += 7;
+    for (const line of lines) {
+      if (y > 255) { doc.addPage(); y = 18; }
+      doc.text(line, 16, y);
+      y += 5;
+    }
+    y += 4;
+  }
+  if (y + 28 > 255) { doc.addPage(); y = 220; }
   doc.setDrawColor(36, 40, 36);
-  doc.line(16, 270, 90, 270);
+  doc.line(16, y + 10, 90, y + 10);
   doc.setFont("helvetica", "bold");
-  doc.text("Prepared by", 16, 276);
-  doc.line(120, 270, 194, 270);
-  doc.text("Authorised signature", 120, 276);
+  doc.text("Prepared by", 16, y + 16);
+  doc.line(120, y + 10, 194, y + 10);
+  doc.text("Authorised signature", 120, y + 16);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.text("ALAYO WOODCRAFT", 105, 292, { align: "center" });

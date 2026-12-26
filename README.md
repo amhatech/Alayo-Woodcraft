@@ -14,10 +14,11 @@ Production-oriented Next.js and Supabase platform for Alayo Woodcraft.
 ## Security
 
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` in browser code.
-- Public data is restricted to active services, published projects and published testimonials.
-- Enquiries permit public-safe inserts but private enquiries require administrator authentication.
-- Admin records require a matching profile role of `admin` or `staff`.
-- Create storage buckets and upload policies separately in Supabase Storage.
+- Public content is limited to active services, published projects, published testimonials and the `public_business_settings` view.
+- Public enquiries are submitted through a validated database function; database records remain private to authenticated staff/admin users.
+- Administrative routes require a Supabase session and a matching `profiles` role of `admin` or `staff`. Only admins can manage profile roles.
+- The migration creates public image buckets for projects/services/brand assets and a private settings bucket for signature files, with file-size/type restrictions.
+- The migration defines database-side atomic functions for quotation saving/number assignment, invoice conversion/payment recording and project image ordering.
 
 ## Scripts
 
@@ -28,4 +29,4 @@ Production-oriented Next.js and Supabase platform for Alayo Woodcraft.
 
 ## Deployment
 
-Set environment variables in Vercel, apply the database migration, and deploy from the repository root.
+Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and the production `NEXT_PUBLIC_SITE_URL` in the hosting provider. Apply the migration to the intended Supabase project before deploying. Create the first authentication user in Supabase Auth and insert its UUID into `public.profiles` with role `admin`; do not use or expose a service-role key in the browser.
